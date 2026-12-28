@@ -1,0 +1,40 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+
+config_version=5
+
+[application]
+
+config/name="The Torn Frame"
+config/description="A neo-noir 3D detective mystery — begin at Investigation Site 04, return to your office, and uncover the secret behind the half-torn family poster."
+run/main_scene="res://scenes/investigation_site.tscn"
+config/features=PackedStringArray("4.8", "GL Compatibility")
+config/icon="res://assets/textures/app_icon.png"
+
+[autoload]
+
+GameState="*res://scripts/game_state.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/resizable=true
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=0
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.03, 0.04, 0.07, 1)
+lights_and_shadows/directional_shadow/size=2048
+anti_aliasing/quality/msaa_3d=2
