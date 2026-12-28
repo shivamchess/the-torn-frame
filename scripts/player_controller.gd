@@ -2,13 +2,17 @@ class_name PlayerController
 extends CharacterBody3D
 
 signal target_changed(interactable: Interactable)
+signal flashlight_changed(is_on: bool)
 
 @export var move_speed: float = 3.2
-@export var look_sensitivity: float = 0.0048
+@export var base_look_sensitivity: float = 0.0046
 @export var gravity: float = 14.0
 @export var footstep_sfx: String = "res://assets/audio/footstep_wet.wav"
 
 var camera: Camera3D
+var flashlight: SpotLight3D
+var has_flashlight: bool = false
+var flashlight_on: bool = false
 var input_locked: bool = true
 var cinematic_mode: bool = false
 var bob_enabled: bool = true
@@ -25,7 +29,6 @@ var _mouse_dragging: bool = false
 
 
 func _ready() -> void:
-	# Capsule collision
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.30
@@ -39,14 +42,42 @@ func _ready() -> void:
 	camera.position = Vector3(0, _eye_height, 0)
 	camera.fov = 62.0
 	camera.near = 0.05
-	camera.far = 120.0
+	camera.far = 90.0
 	add_child(camera)
+
+	# Lightweight unshadowed detective torch attached to camera
+	flashlight = SpotLight3D.new()
+	flashlight.position = Vector3(0.18, -0.14, -0.1)
+	flashlight.light_color = Color(1.0, 0.90, 0.72)
+	flashlight.light_energy = 3.2
+	flashlight.spot_range = 11.5
+	flashlight.spot_angle = 30.0
+	flashlight.spot_angle_attenuation = 1.5
+	flashlight.shadow_enabled = false
+	flashlight.visible = false
+	camera.add_child(flashlight)
 
 	_step_player = AudioStreamPlayer.new()
 	_step_player.volume_db = -10.0
 	add_child(_step_player)
 
 	_yaw = rotation.y
+
+
+func set_flashlight_enabled(allowed: bool, default_on: bool = false) -> void:
+	has_flashlight = allowed
+	flashlight_on = allowed and default_on
+	flashlight.visible = flashlight_on
+	flashlight_changed.emit(flashlight_on)
+
+
+func toggle_flashlight() -> void:
+	if not has_flashlight:
+		return
+	flashlight_on = not flashlight_on
+	flashlight.visible = flashlight_on
+	GameState.play_sfx("res://assets/audio/lamp_click.wav", -5.0)
+	flashlight_changed.emit(flashlight_on)
 
 
 func set_pose(pos: Vector3, yaw_deg: float, pitch_deg: float = -4.0) -> void:
@@ -65,8 +96,10 @@ func set_joystick(vec: Vector2) -> void:
 func add_look_delta(dx: float, dy: float) -> void:
 	if input_locked or cinematic_mode:
 		return
-	_yaw -= dx * look_sensitivity
-	_pitch = clamp(_pitch - dy * look_sensitivity, deg_to_rad(-62.0), deg_to_rad(58.0))
+	var sens := base_look_sensitivity * GameState.look_sensitivity
+	var y_sign := -1.0 if GameState.invert_y else 1.0
+	_yaw -= dx * sens
+	_pitch = clamp(_pitch - dy * sens * y_sign, deg_to_rad(-62.0), deg_to_rad(58.0))
 	rotation.y = _yaw
 	camera.rotation.x = _pitch
 
@@ -78,13 +111,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_mouse_dragging = event.pressed
 	elif event is InputEventMouseMotion and _mouse_dragging:
 		add_look_delta(event.relative.x, event.relative.y)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F:
+			toggle_flashlight()
+		elif event.keycode == KEY_E:
+			interact_current()
 
 
 func _physics_process(delta: float) -> void:
 	if cinematic_mode:
 		return
 
-	# Gravity
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:
@@ -122,15 +159,14 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Subtle head-bob + rhythmic footsteps
 	var speed := Vector2(velocity.x, velocity.z).length()
 	if bob_enabled and speed > 0.25 and is_on_floor():
 		_bob_time += delta * (speed * 2.55)
-		camera.position.y = _eye_height + sin(_bob_time * 2.0) * 0.032
+		camera.position.y = _eye_height + sin(_bob_time * 2.0) * 0.028
 		_step_accum += speed * delta
 		if _step_accum >= 1.25:
 			_step_accum = 0.0
-			if not GameState.muted:
+			if not GameState.muted and GameState.master_volume > 0.01:
 				var st := load(footstep_sfx) as AudioStream
 				if st:
 					_step_player.stream = st
@@ -164,10 +200,9 @@ func _update_interact_target() -> void:
 		if dist > ia.interact_range or dist < 0.05:
 			continue
 		var dot := cam_fwd.dot(to_obj.normalized())
-		# Mobile-generous forward cone (~48 deg) so aiming on touchscreens feels effortless
-		if dot < 0.64:
+		if dot < 0.58:
 			continue
-		var score := dot * 2.0 - dist * 0.28
+		var score := dot * 2.0 - dist * 0.26
 		if score > best_score:
 			best_score = score
 			best = ia
@@ -188,7 +223,6 @@ func cinematic_focus(target_cam_pos: Vector3, look_at_world: Vector3, duration: 
 	_joystick_vec = Vector2.ZERO
 	target_changed.emit(null)
 
-	# Compute destination transform via temporary Basis
 	var target_xf := Transform3D(Basis.IDENTITY, target_cam_pos).looking_at(look_at_world, Vector3.UP)
 	var start_xf := camera.global_transform
 	var tw := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
