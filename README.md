@@ -2,7 +2,8 @@
 
 A native **Godot 4.8** 3D neo-noir detective mystery game for **Android** (`arm64-v8a`, OpenGL ES 3 / `GL Compatibility`).
 
-> **Download Android APK:** Go to the [**Releases**](https://github.com/shivamchess/the-torn-frame/releases) page to download `the_torn_frame.apk` (`v1.0.0`).
+> **Download Android APK (`v1.0.0`, 85.7 MB, `arm64-v8a`):** [**Direct Download `the_torn_frame.apk`**](https://github.com/shivamchess/the-torn-frame/raw/releases/the_torn_frame.apk)  
+> *(Or browse the [`releases` branch](https://github.com/shivamchess/the-torn-frame/tree/releases). Debug-signed build — allow installing from unknown sources if Android prompts.)*
 
 ---
 
